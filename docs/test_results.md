@@ -1,80 +1,83 @@
-# Kết quả test phần cứng — Step 3
+# Hardware Test Results — Step 3
 
-- Ngày test: 04/11/2026
-- Nhánh / commit chứa code test: `dev` /
-- Code test: `Core/Src/main.c`, các khối USER CODE `PV`, `2`, `3`
-- Board: LOTUS-F103 + shield Grove; công tắc `3V3_VCC_5V` của shield ở **3V3**
-- Kết nối: đèn 1 ở khe D3–D4, đèn 2 ở khe D5–D6, nút 1 ở khe D7–D8, nút 2 ở khe D9–D10, DHT20 ở khe I2C ngoài cùng bên phải; chưa có LCD
+- Test date: 04/11/2026
+- Branch / commit with the test code: `dev` / `3b36f67`
+- Test code: `Core/Src/main.c`, USER CODE blocks `PV`, `2`, `3`
+- Board: LOTUS-F103 + Grove expansion shield; shield switch `3V3_VCC_5V` set to **3V3**
+- Connections: traffic light 1 in slot D3–D4, traffic light 2 in slot D5–D6, button module 1 in slot D7–D8, button module 2 in slot D9–D10, DHT20 in the rightmost I2C slot, LCD in another I2C slot (connected later the same day)
 
-## 1. Nạp chương trình
+## 1. Program Flashing
 
-Thông tin chip đọc từ Console (ST-LINK GDB server) khi Debug:
+Chip information read from the Console (ST-LINK GDB server) when debugging:
 
 - Device ID: 0x410
 - Device name: STM32F101/F102/F103 Medium-density
 - Flash size: 128 KBytes
 - Voltage: 3.22 V
 
-Kiểm tra:
+Checks:
 
-- [x] LED1 (PA5) nháy; đèn D13 trên shield nháy cùng nhịp với LED1
-- [x] Nạp lại 3 lần liên tiếp (Run) không lỗi
-- [x] Rút rồi cắm lại USB, chương trình vẫn chạy: LED1 và D13 nháy, hai module đèn đổi trạng thái như trước
+- [x] LED1 (PA5) blinks; the D13 LED on the shield blinks in sync with LED1
+- [x] Re-flashed 3 times in a row (Run) without errors
+- [x] After unplugging and re-plugging USB, the program still runs: LED1 and D13 blink, both light modules cycle as before
 
-LED2 (PC9) tắt suốt thời gian chạy. Đây là kết quả đúng, vì code test giữ PC9 ở mức 0. LED2 sẽ được kiểm tra ở Step 4 (task nháy PC9 của đề).
+LED2 (PC9) stays off the whole time. This is expected, because the test code keeps PC9 low. LED2 will be checked in Step 4 (the PC9 blinking task from the guide).
 
-## 2. Module đèn (H4, H5)
+## 2. Traffic Light Modules (H4, H5)
 
-A là chân số nhỏ hơn trong khe (D3, D5), B là chân còn lại (D4, D6).
+Signal A is the lower-numbered pin of the slot (D3, D5); signal B is the other pin (D4, D6).
 
-| combo | A | B | Đèn 1 (D3–D4) | Đèn 2 (D5–D6) |
+| combo | A | B | Light 1 (D3–D4) | Light 2 (D5–D6) |
 |---|---|---|---|---|
-| 0 | 0 | 0 | Tắt | Tắt |
-| 1 | 0 | 1 | Vàng | Vàng |
-| 2 | 1 | 0 | Xanh | Xanh |
-| 3 | 1 | 1 | Đỏ | Đỏ |
+| 0 | 0 | 0 | Off | Off |
+| 1 | 0 | 1 | Amber | Amber |
+| 2 | 1 | 0 | Green | Green |
+| 3 | 1 | 1 | Red | Red |
 
+## 3. Buttons (H6, H7)
 
-## 3. Nút nhấn (H6, H7)
+Values are written as `released / pressed`. The "Key" column gives the key position label printed on the module PCB (CRW1, CRW2).
 
-Ghi theo dạng `thả / nhấn`. Cột "Phím" ghi nhãn vị trí phím in trên mạch module (CRW1, CRW2).
-
-| Nút | Chân | Phím | No pull | Pull-up | Pull-down | Có điện trở kéo trên module? (H7) | Mức khi nhấn (H6) |
+| Button | Pin | Key | No pull | Pull-up | Pull-down | Pull resistor on the module? (H7) | Level when pressed (H6) |
 |---|---|---|---|---|---|---|---|
-| BTN_1 (D7) | PA8 | CRW1, module khe D7–D8 | 1 / 0 | không chạy | 1 / 0 | Có, kéo lên | 0 |
-| BTN_2 (D8) | PA9 | CRW2, module khe D7–D8 | 1 / 0 | không chạy | 1 / 0 | Có, kéo lên | 0 |
-| BTN_3 (D9) | PC7 | CRW1, module khe D9–D10 | 1 / 0 | không chạy | 1 / 0 | Có, kéo lên | 0 |
-| BTN_4 (D10) | PB6 | CRW2, module khe D9–D10 | 1 / 0 | không chạy | 1 / 0 | Có, kéo lên | 0 |
-| BTN_USER | PC13 | USER (trên board) | 1 / 0 | không chạy | 1 / 0 | Có, kéo lên (trên board) | 0 |
+| BTN_1 (D7) | PA8 | CRW1, module in slot D7–D8 | 1 / 0 | not run | 1 / 0 | Yes, pull-up | 0 |
+| BTN_2 (D8) | PA9 | CRW2, module in slot D7–D8 | 1 / 0 | not run | 1 / 0 | Yes, pull-up | 0 |
+| BTN_3 (D9) | PC7 | CRW1, module in slot D9–D10 | 1 / 0 | not run | 1 / 0 | Yes, pull-up | 0 |
+| BTN_4 (D10) | PB6 | CRW2, module in slot D9–D10 | 1 / 0 | not run | 1 / 0 | Yes, pull-up | 0 |
+| BTN_USER | PC13 | USER (on the board) | 1 / 0 | not run | 1 / 0 | Yes, pull-up (on the board) | 0 |
 
-Cách đo: ở lần No pull, cả 5 nút cùng có mức lúc thả là 1 và đều đổi về 0 khi nhấn, nên chỉ chạy thêm một lần với Pull-down (ngược chiều mức lúc thả). Trước khi đọc kết quả, đã kiểm tra `main.c` (hàm `MX_GPIO_Init`): cả 5 chân nút đều là `GPIO_PULLDOWN`.
+Method: in the No pull run, all 5 buttons read 1 when released and 0 when pressed, so only one extra run was needed, with Pull-down (opposite to the released level). Before reading the results, `main.c` (function `MX_GPIO_Init`) was checked: all 5 button pins were set to `GPIO_PULLDOWN`.
 
-Kết luận H7: khi bật kéo xuống trong chip, mức lúc thả vẫn là 1. Vậy điện trở kéo lên bên ngoài (trên module nút, và trên board với nút USER) mạnh hơn điện trở kéo xuống trong chip (khoảng 40 kΩ) và quyết định mức đọc được.
+H7 conclusion: with the internal pull-down enabled, the released level is still 1. Therefore the external pull-up (on the button modules, and on the board for the USER button) is stronger than the internal pull-down (about 40 kΩ) and sets the level that is read.
 
-Chế độ kéo chốt trong `.ioc` cho 5 chân nút: No pull
+Pull mode set in the `.ioc` for the 5 button pins: No pull (the button modules and the board already have pull-up resistors; this stays valid if the shield switch is later moved to 5V).
 
 ## 4. I2C (H8)
 
-- `i2c_count` = 1
-- `i2c_found[0]` = 0x38 (Live Expressions hiện `56 '8'`, tức 56 thập phân = 0x38)
+Scan run again after the LCD was connected (same test code):
+
+- `i2c_count` = 2
+- `i2c_found[0]` = 0x21 (Live Expressions shows `33 '!'`, i.e. 33 decimal = 0x21)
+- `i2c_found[1]` = 0x38 (Live Expressions shows `56 '8'`, i.e. 56 decimal = 0x38)
 - DHT20: 0x38
-- LCD: chưa đo (chưa có LCD)
+- LCD: 0x21
 
 ## 5. LCD (H9)
 
-- Chưa đo (chưa có LCD)
-- Kích thước: .. cột × .. dòng
-- Chip I2C ở mặt sau:
+- Size: 16 columns × 2 rows
+- I2C chip on the back: PCF8574T. Its address range is 0x20–0x27 (0x20 + A2 A1 A0), so 0x21 means A2 = 0, A1 = 0, A0 = 1.
+- At 3V3 the backlight is on. After adjusting the contrast potentiometer, a row of blocks appears on the top row only. This is the normal state of an HD44780 LCD before initialization: it starts in 1-line mode, and the second row only works after the initialization sequence sets 2-line mode.
+- Conclusion: the display contrast is sufficient at 3.3 V, so the shield switch does not need to be moved to 5V for the LCD.
 
-## 6. Ghi chú
+## 6. Notes
 
-- Board thực tế là LOTUS-F103, khác tên XNUCLEO-F103RB trong đề. Chip xác nhận là STM32F103 loại 128 KB (mục 1). Đèn D13 nháy cùng PA5, khớp bảng chân ở Hình 2 của đề.
+- The actual board is a LOTUS-F103, not the XNUCLEO-F103RB named in the guide. The chip is confirmed to be a 128 KB STM32F103 (section 1). The D13 LED blinks together with PA5, which matches the pin mapping in Figure 2 of the guide.
 
-## 7. Đối chiếu checklist Step 3 của đề
+## 7. Step 3 Checklist from the Guide
 
-| Checklist | Kết quả |
+| Checklist item | Result |
 |---|---|
-| LED PA5 nháy; nạp lại được nhiều lần không lỗi | Đạt (mục 1) |
-| Xác định bảng tổ hợp tín hiệu cho cả hai module đèn | Đạt (mục 2) |
-| Biết mức logic khi nhấn của 4 nút và nút USER | Đạt: mức 0 (mục 3) |
-| Quét I2C thấy 2 thiết bị; ghi địa chỉ DHT20 và LCD | Chưa đạt: mới thấy DHT20 (0x38), chờ có LCD |
+| LED PA5 blinks; the program can be re-flashed many times without errors | Done (section 1) |
+| Light signal combination table determined for both modules | Done (section 2) |
+| Logic level when pressed known for all 4 buttons and the USER button | Done: level 0 (section 3) |
+| I2C scan finds 2 devices; DHT20 and LCD addresses recorded | Done: DHT20 = 0x38, LCD = 0x21 (section 4) |
