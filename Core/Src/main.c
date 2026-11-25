@@ -22,7 +22,8 @@
 
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
-
+#include "scheduler.h"
+#include "app.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -47,10 +48,7 @@ TIM_HandleTypeDef htim2;
 UART_HandleTypeDef huart2;
 
 /* USER CODE BEGIN PV */
-volatile uint8_t combo = 0;
-volatile uint8_t btn[5];
-volatile uint8_t i2c_found[8];
-volatile uint8_t i2c_count = 0;
+
 /* USER CODE END PV */
 
 /* Private function prototypes -----------------------------------------------*/
@@ -100,14 +98,17 @@ int main(void)
   MX_I2C1_Init();
   MX_TIM2_Init();
   /* USER CODE BEGIN 2 */
-  HAL_Delay(200);   /* DHT20 can >= 100 ms sau cap nguon moi tra loi */
-  for (uint8_t addr = 1; addr < 128; addr++) {
-    if (HAL_I2C_IsDeviceReady(&hi2c1, (uint16_t)(addr << 1), 1, 10) == HAL_OK) {
-      if (i2c_count < 8) i2c_found[i2c_count++] = addr;
-    }
+  /* Scheduler, modules, first light state (both roads Red) and all tasks.
+   * What runs depends on APP_BUILD_MODE in app_config.h. */
+  app_init();
+
+  /* Start the 10 ms tick last. Clear the update flag first so that the
+   * first interrupt comes after a full 10 ms. */
+  __HAL_TIM_CLEAR_FLAG(&htim2, TIM_FLAG_UPDATE);
+  if (HAL_TIM_Base_Start_IT(&htim2) != HAL_OK)
+  {
+    Error_Handler();
   }
-  uint32_t t_combo = HAL_GetTick();
-  uint32_t t_led = HAL_GetTick();
   /* USER CODE END 2 */
 
   /* Infinite loop */
@@ -117,30 +118,7 @@ int main(void)
     /* USER CODE END WHILE */
 
     /* USER CODE BEGIN 3 */
-	  /* Test 1: LED1 nhay 0,5 s -> chuong trinh dang chay */
-	  if (HAL_GetTick() - t_led >= 500) {
-	    t_led = HAL_GetTick();
-	    HAL_GPIO_TogglePin(LED1_GPIO_Port, LED1_Pin);
-	  }
-
-	  /* Test 2: doi to hop moi 2 s, ca hai module den cung to hop */
-	  if (HAL_GetTick() - t_combo >= 2000) {
-	    t_combo = HAL_GetTick();
-	    combo = (combo + 1) & 0x03;
-	  }
-	  GPIO_PinState a = ((combo >> 1) & 1) ? GPIO_PIN_SET : GPIO_PIN_RESET;
-	  GPIO_PinState b = (combo & 1) ? GPIO_PIN_SET : GPIO_PIN_RESET;
-	  HAL_GPIO_WritePin(TL1_A_GPIO_Port, TL1_A_Pin, a);
-	  HAL_GPIO_WritePin(TL1_B_GPIO_Port, TL1_B_Pin, b);
-	  HAL_GPIO_WritePin(TL2_A_GPIO_Port, TL2_A_Pin, a);
-	  HAL_GPIO_WritePin(TL2_B_GPIO_Port, TL2_B_Pin, b);
-
-	  /* Test 3: doc muc cua 5 nut */
-	  btn[0] = HAL_GPIO_ReadPin(BTN_1_GPIO_Port, BTN_1_Pin);
-	  btn[1] = HAL_GPIO_ReadPin(BTN_2_GPIO_Port, BTN_2_Pin);
-	  btn[2] = HAL_GPIO_ReadPin(BTN_3_GPIO_Port, BTN_3_Pin);
-	  btn[3] = HAL_GPIO_ReadPin(BTN_4_GPIO_Port, BTN_4_Pin);
-	  btn[4] = HAL_GPIO_ReadPin(BTN_USER_GPIO_Port, BTN_USER_Pin);
+    SCH_Dispatch_Tasks();     /* runs every task that is due */
   }
   /* USER CODE END 3 */
 }
@@ -360,7 +338,15 @@ static void MX_GPIO_Init(void)
 }
 
 /* USER CODE BEGIN 4 */
-
+/* TIM2 update interrupt: one scheduler tick every 10 ms. Keep it short:
+ * SCH_Update() only touches the head of the task list (O(1)). */
+void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim)
+{
+  if (htim->Instance == TIM2)
+  {
+    SCH_Update();
+  }
+}
 /* USER CODE END 4 */
 
 /**
