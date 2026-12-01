@@ -81,3 +81,42 @@ Scan run again after the LCD was connected (same test code):
 | Light signal combination table determined for both modules | Done (section 2) |
 | Logic level when pressed known for all 4 buttons and the USER button | Done: level 0 (section 3) |
 | I2C scan finds 2 devices; DHT20 and LCD addresses recorded | Done: DHT20 = 0x38, LCD = 0x21 (section 4) |
+## 8. Step 6 — Application (`APP_BUILD_NORMAL`)
+
+- Default durations: Red 8 s, Green 5 s, Amber 3 s (`global_red_s = 8`, `global_green_s = 5`, `global_amber_s = 3`).
+- Build mode set to `APP_BUILD_NORMAL` in `Core/Inc/app_config.h`.
+- Buttons: BTN_1 = MODE, BTN_2 = NEXT, BTN_3 = UP, BTN_4 = DOWN, USER = SET.
+
+| # | Action | Expected | Observed | Status |
+|---|---|---|---|---|
+| 3.1 | Reset | Both roads Red for 2 s; LCD `TRAFFIC LIGHT` / `Starting...` | Both roads Red for 2 s; LCD shows `TRAFFIC LIGHT` on row 0 and `Starting...` on row 1 | Pass |
+| 3.2 | Wait in AUTO | (Red, Green) 5 s -> (Red, Amber) 3 s -> (Green, Red) 5 s -> (Amber, Red) 3 s -> repeat; LCD row 0 `AUTO   1R 2G  05` counting down; row 1 temperature and humidity | Cycle and phase timings match 5 s / 3 s; LCD row 0 counts down with ceiling rounding; row 1 displays `T: xx.xC H xx.x%` | Pass |
+| 3.3 | Press USER in AUTO | Row 1 switches to `R08  G05  A03`; press again returns to temperature and humidity | Row 1 toggles between `R08  G05  A03` and environment readings as expected | Pass |
+| 3.4 | Press MODE during a Green | Switches to MANUAL (`global_mode = 2`); lights stay unchanged; LCD `MANUAL 1R 2G`; Green holds | Switches to MANUAL without changing active lights; LCD shows `MANUAL 1R 2G` and holds Green | Pass |
+| 3.5 | Press NEXT in MANUAL | Active Green road turns Amber for 3 s (countdown shown), then opposite road turns Green and holds | Active Green transitions to Amber for 3 s, then the other road becomes Green and holds | Pass |
+| 3.6 | Press NEXT several times during Amber | Extra presses during Amber are ignored and not queued; after Amber ends, new Green holds | Extra NEXT presses during Amber are ignored; only one transition occurs after Amber finishes | Pass |
+| 3.7 | Press MODE to enter TUNING | Active Green turns Amber for 3 s, then both roads Red; LCD `TUNE  Edit RED` / `>R08  G05  A03` | Green clears through 3 s Amber to both Red; LCD shows `TUNE  Edit RED` and `>R08  G05  A03` | Pass |
+| 3.8 | NEXT, UP, UP, SET | Green becomes 07; LCD shows `ERR R=G+A=10 s` for 1.5 s; durations stay unchanged; returns to edit screen with `G07` | Shows `ERR R=G+A=10 s` for 1.5 s, leaves global durations unchanged, and returns to edit with `G07` | Pass |
+| 3.9 | NEXT, NEXT (to Red), hold UP ~1 s, SET | Red reaches 10 (1 step on press, then repeat at 1 s / every 200 ms); LCD shows `SAVED` | Red updates to 10 with single press + hold repeat; LCD shows `SAVED` for 1.5 s | Pass |
+| 3.10 | NEXT (Green), NEXT (Amber), DOWN, DOWN, SET | Amber becomes 01; LCD shows `ERR A 2..10 s` for 1.5 s; invalid value not applied | Shows `ERR A 2..10 s` for 1.5 s and does not apply `A01` | Pass |
+| 3.11 | Press MODE to leave TUNING | AUTO starts at `(Red, Green)` with Green 7 s, Amber 3 s; unsaved `A01` discarded; row 1 after USER shows `R10  G07  A03` | Enters AUTO with Green 7 s and Amber 3 s; unsaved `A01` is discarded; saved `R10  G07  A03` shown after USER | Pass |
+| 3.12 | In AUTO, press MODE during Amber | Switches to MANUAL; running Amber still finishes after its remaining time of 3 s, then next Green holds | Switches to MANUAL while preserving the running Amber timer; next Green holds after Amber | Pass |
+| 3.13 | In MANUAL during Green, press MODE twice quickly | Switches TUNING then AUTO; Green clears through Amber; AUTO continues that Amber, then continues cycle | Transitions cleanly through TUNING to AUTO; Amber duration is preserved across switches | Pass |
+| 3.14 | Hold UP, then press MODE into TUNING while holding UP | Held UP is locked out (`button_clear_all()`) until released and pressed again | Holding UP across mode switch does not change value until released and pressed again | Pass |
+| 3.15 | Press MODE repeatedly and quickly | One mode transition per press; never both Green, and never Green + Amber on different roads | Every press advances one mode cleanly; safety invariants hold with no unsafe light pairs | Pass |
+| 3.16 | Unplug DHT20, then plug back in | After ~6 s LCD shows `--.-` and LED2 turns on; after reconnecting, readings recover and LED2 turns off | LCD shows `--.-` with LED2 on after consecutive read failures, then recovers with LED2 off | Pass |
+| 3.17 | Live Expressions check | `global_mode` (1 AUTO / 2 MANUAL / 3 TUNING), `global_red_s`, `global_green_s`, `global_amber_s`, `'scheduler.c'::sch_late_ticks` = 0 | All global mode/duration variables match expected values; `'scheduler.c'::sch_late_ticks` remains 0 | Pass |
+
+## 9. Step 7 — Stability (30-Minute Run)
+
+- Duration: 30 minutes in `APP_BUILD_NORMAL` (`AUTO` mode) under debugger/ST-LINK.
+
+| # | Check | Expected | Observed | Status |
+|---|---|---|---|---|
+| 4.1 | Cycle timing at start vs. at 30 minutes | Consistent phase timing (Green 5 s, Amber 3 s per road) | Phase timing at 30 minutes matches the initial cycle with no noticeable drift | Pass |
+| 4.2 | `'scheduler.c'::sch_late_ticks` at end | 0 | 0 | Pass |
+| 4.3 | LED1 and LED2 state | LED1 toggles every 0.5 s; LED2 stays off | LED1 continues toggling every 0.5 s; LED2 stays off | Pass |
+| 4.4 | LCD updates | Countdown and environment readings continue updating normally | Both LCD rows continue updating without freeze or corruption | Pass |
+```[cite: 1, 2, 3, 4]
+
+---
