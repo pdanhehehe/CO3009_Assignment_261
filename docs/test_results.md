@@ -81,6 +81,7 @@ Scan run again after the LCD was connected (same test code):
 | Light signal combination table determined for both modules | Done (section 2) |
 | Logic level when pressed known for all 4 buttons and the USER button | Done: level 0 (section 3) |
 | I2C scan finds 2 devices; DHT20 and LCD addresses recorded | Done: DHT20 = 0x38, LCD = 0x21 (section 4) |
+
 ## 8. Step 6 — Application (`APP_BUILD_NORMAL`)
 
 - Default durations: Red 8 s, Green 5 s, Amber 3 s (`global_red_s = 8`, `global_green_s = 5`, `global_amber_s = 3`).
@@ -117,6 +118,3 @@ Scan run again after the LCD was connected (same test code):
 | 4.2 | `'scheduler.c'::sch_late_ticks` at end | 0 | 0 | Pass |
 | 4.3 | LED1 and LED2 state | LED1 toggles every 0.5 s; LED2 stays off | LED1 continues toggling every 0.5 s; LED2 stays off | Pass |
 | 4.4 | LCD updates | Countdown and environment readings continue updating normally | Both LCD rows continue updating without freeze or corruption | Pass |
-```[cite: 1, 2, 3, 4]
-
----
