@@ -81,7 +81,65 @@ Scan run again after the LCD was connected (same test code):
 | Light signal combination table determined for both modules | Done (section 2) |
 | Logic level when pressed known for all 4 buttons and the USER button | Done: level 0 (section 3) |
 | I2C scan finds 2 devices; DHT20 and LCD addresses recorded | Done: DHT20 = 0x38, LCD = 0x21 (section 4) |
-## 8. Step 6 — Application (`APP_BUILD_NORMAL`)
+
+## 8. Step 4 — Scheduler Test (`APP_BUILD_SCHEDULER_TEST`)
+
+- Test date: 02/12/2026
+- Build mode set to `APP_BUILD_SCHEDULER_TEST` in `Core/Inc/app_config.h`; procedure in `docs/test_plan.md` section 1.
+- Tasks under test (`Core/Src/board_test.c`): LED1 task every 50 ticks, LED2 task every 100 ticks, a one-shot task after 300 ticks, a task that deletes the LED2 task after 600 ticks, a task that adds it again after 1000 ticks, and four one-shot tasks inserted at the head, middle and tail of the list.
+- Times are counted from the start of the program. Variables were read with Live Expressions in a Debug session after more than 10 s.
+
+| # | Check | Expected | Observed | Status |
+|---|---|---|---|---|
+| 1.1 | LED1 (PA5) and D13 | Toggle every 0.5 s | LED1 and the D13 LED toggle together every 0.5 s | Pass |
+| 1.2 | LED2 (PC9) | Toggles every 1 s | LED2 toggles every 1 s (2 s period) | Pass |
+| 1.3 | Traffic lights | Light 1 Off at start, Red after 3 s, stays Red; light 2 stays Off | Light 1 turns Red after 3 s and stays Red; light 2 stays Off | Pass |
+| 1.4 | LED2 between 6 s and 10 s | Stops blinking, then blinks again from 10 s | LED2 stops between 6 s and 10 s and blinks again from 10 s; LED1 keeps toggling every 0.5 s | Pass |
+| 1.5 | `test_one_shot_runs` | 1 | 1 | Pass |
+| 1.6 | `test_delete_result` / `test_delete_done_result` | 1 / 0 | 1 / 0 | Pass |
+| 1.7 | `test_order[0..3]` | 2, 4, 1, 3 | 2, 4, 1, 3 | Pass |
+| 1.8 | `test_tick[0..3]` | 150, 350, 550, 850 | 150, 350, 550, 850 | Pass |
+| 1.9 | `test_order_count` | 4 | 4 | Pass |
+| 1.10 | `test_add_failures`, `test_late_ticks` | 0, 0 | 0, 0 | Pass |
+
+Step 4 checklist from the guide:
+
+| Checklist item | Result |
+|---|---|
+| Both LEDs blink with the correct periods of 0.5 s and 1 s when running together | Done (1.1, 1.2) |
+| The one-shot task runs exactly once and is removed from the list | Done (1.3, 1.5, 1.6) |
+| SCH_Delete_Task can delete any task while the remaining tasks keep correct timing | Done (1.4, 1.6) |
+| Tasks have been added with many different Delay values (inserted at the head, middle and tail of the list) | Done (1.7, 1.8, 1.9) |
+
+## 9. Step 5 — Module Demo (`APP_BUILD_MODULE_TEST`)
+
+- Test date: 02/12/2026
+- Build mode set to `APP_BUILD_MODULE_TEST` in `Core/Inc/app_config.h`; procedure in `docs/test_plan.md` section 2.
+- LCD row 0: `C:abcde L:f T:g` (`a`–`e`: last digit of the press counters of BTN_1, BTN_2, BTN_3, BTN_4, USER; `f`: last digit of the long-press counter of BTN_3; `g`: seconds left of a 3 s software timer started by BTN_4). LCD row 1: temperature and humidity.
+
+| # | Action | Expected | Observed | Status |
+|---|---|---|---|---|
+| 2.1 | Start | LED1 blinks every 0.5 s; light 1 Red, light 2 Green; LCD shows text on both rows within 1 s | As expected | Pass |
+| 2.2 | Wait 2 s; breathe on the sensor | Row 1 shows `T: xx.xC H xx.x%`; humidity rises within a few seconds | Row 1 shows about 29 °C and 56 %; humidity rises after breathing on the sensor | Pass |
+| 2.3 | Press BTN_1 | First digit +1; LED2 toggles | First digit +1 and LED2 toggles; the lights do not change | Pass |
+| 2.4 | Press BTN_1 20 times quickly | First digit +20 (back to the same digit) | First digit back to the same digit: no double counts | Pass |
+| 2.5 | Press BTN_2 4 times | (Red, Amber) -> (Green, Red) -> (Amber, Red) -> (Red, Green) | Second digit +1 per press; the lights change to the next pair on each press, in the expected order | Pass |
+| 2.6 | Hold BTN_3 for 3 s | Third digit +1 only; `L` about +11 | As expected | Pass |
+| 2.7 | Press BTN_4 | `T:3`, `T:2`, `T:1`, then `T:-` | As expected | Pass |
+| 2.8 | Press USER | Fifth digit +1 | As expected | Pass |
+| 2.9 | Press BTN_1 and BTN_4 together | Both counters +1 | As expected | Pass |
+| 2.10 | Unplug the DHT20 for 10 s, plug it back | Row 1 shows `--.-` after about 6 s; values come back within 4 s | As expected | Pass |
+
+Step 5 checklist from the guide:
+
+| Checklist item | Result |
+|---|---|
+| A single button press is not registered multiple times due to bouncing | Done (2.4, 2.9) |
+| Each road's lights can be controlled through the light module's functions | Done (2.5) |
+| LCD shows temperature and humidity, updated periodically | Done (2.2, 2.10) |
+| No HAL calls remain outside the supporting modules and main.c | Done: in `Core/Src`, `HAL_` appears only in `button.c`, `dht20.c`, `i2c_bus.c`, `lcd.c`, `led.c`, `traffic_light.c`, `main.c` and the CubeMX-generated `stm32f1xx_*.c` / `system_stm32f1xx.c` |
+
+## 10. Step 6 — Application (`APP_BUILD_NORMAL`)
 
 - Default durations: Red 8 s, Green 5 s, Amber 3 s (`global_red_s = 8`, `global_green_s = 5`, `global_amber_s = 3`).
 - Build mode set to `APP_BUILD_NORMAL` in `Core/Inc/app_config.h`.
@@ -107,7 +165,7 @@ Scan run again after the LCD was connected (same test code):
 | 3.16 | Unplug DHT20, then plug back in | After ~6 s LCD shows `--.-` and LED2 turns on; after reconnecting, readings recover and LED2 turns off | LCD shows `--.-` with LED2 on after consecutive read failures, then recovers with LED2 off | Pass |
 | 3.17 | Live Expressions check | `global_mode` (1 AUTO / 2 MANUAL / 3 TUNING), `global_red_s`, `global_green_s`, `global_amber_s`, `'scheduler.c'::sch_late_ticks` = 0 | All global mode/duration variables match expected values; `'scheduler.c'::sch_late_ticks` remains 0 | Pass |
 
-## 9. Step 7 — Stability (30-Minute Run)
+## 11. Step 7 — Stability (30-Minute Run)
 
 - Duration: 30 minutes in `APP_BUILD_NORMAL` (`AUTO` mode) under debugger/ST-LINK.
 
@@ -117,6 +175,3 @@ Scan run again after the LCD was connected (same test code):
 | 4.2 | `'scheduler.c'::sch_late_ticks` at end | 0 | 0 | Pass |
 | 4.3 | LED1 and LED2 state | LED1 toggles every 0.5 s; LED2 stays off | LED1 continues toggling every 0.5 s; LED2 stays off | Pass |
 | 4.4 | LCD updates | Countdown and environment readings continue updating normally | Both LCD rows continue updating without freeze or corruption | Pass |
-```[cite: 1, 2, 3, 4]
-
----
